@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Examination Portal</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: #f3f6fb;
+      color: #17233c;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: flex-end;
+      padding: 24px 40px;
+    }
+
+    .login-button,
+    .role-card {
+      display: inline-block;
+      text-decoration: none;
+      font-weight: bold;
+      border-radius: 10px;
+      transition: background-color 0.2s, transform 0.2s;
+    }
+
+    .login-button {
+      padding: 12px 24px;
+      background: #2457d6;
+      color: white;
+    }
+
+    .login-button:hover {
+      background: #1944ad;
+    }
+
+    main {
+      min-height: calc(100vh - 80px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 32px;
+      font-size: clamp(2.2rem, 6vw, 4rem);
+    }
+
+    h2 {
+      margin: 0 0 20px;
+      font-size: 1.5rem;
+    }
+
+    .role-options {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .role-card {
+      min-width: 190px;
+      padding: 24px 40px;
+      background: white;
+      color: #2457d6;
+      border: 2px solid #2457d6;
+      font-size: 1.25rem;
+    }
+
+    .role-card:hover {
+      background: #e8efff;
+      transform: translateY(-3px);
+    }
+
+    .account-prompt {
+      margin-top: 32px;
+      font-size: 1rem;
+    }
+
+    .account-prompt a {
+      color: #2457d6;
+      font-weight: bold;
+    }
+
+    @media (max-width: 500px) {
+      .top-bar {
+        padding: 16px;
+      }
+
+      .role-card {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <a class="login-button" href="/login">Login</a>
+  </header>
+
+  <main>
+    <h1>Welcome to Examination Portal</h1>
+    <h2>Register as:</h2>
+
+    <div class="role-options">
+      <a class="role-card" href="/register?role=Student">Student</a>
+      <a class="role-card" href="/register?role=Examiner">Examiner</a>
+    </div>
+
+    <p class="account-prompt">
+      If you already have an account, go to <a href="/login">Login</a>.
+    </p>
+  </main>
+</body>
+</html>
