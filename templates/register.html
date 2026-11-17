@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ role }} Registration | Examination Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #f8f9fa;
+      color: #333;
+      font-family: Arial, sans-serif;
+    }
+
+    header {
+      padding: 12px 8px;
+      background: #212529;
+      color: #fff;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    main {
+      display: flex;
+      justify-content: center;
+      padding: 50px 20px 32px;
+    }
+
+    .registration-card {
+      width: min(620px, 100%);
+      overflow: hidden;
+      border: 1px solid #d5d5d5;
+      border-radius: 6px;
+      background: #fff;
+      box-shadow: 0 2px 6px rgb(0 0 0 / 5%);
+    }
+
+    h1 {
+      margin: 0;
+      padding: 12px 16px;
+      background: #0d6efd;
+      color: white;
+      font-size: 30px;
+      text-align: center;
+    }
+
+    form { padding: 20px 16px 10px; }
+
+    label {
+      display: block;
+      margin: 0 0 9px;
+      font-size: 16px;
+    }
+
+    input {
+      width: 100%;
+      height: 41px;
+      margin: 0 0 21px;
+      padding: 8px 10px;
+      border: 1px solid #ced4da;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    input:focus {
+      border-color: #86b7fe;
+      outline: 3px solid rgb(13 110 253 / 15%);
+    }
+
+    button {
+      width: 100%;
+      min-height: 41px;
+      margin-top: 5px;
+      border: 0;
+      border-radius: 6px;
+      background: #198754;
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    button:hover { background: #157347; }
+
+    .account-prompt {
+      margin: 20px 12px 19px;
+      text-align: center;
+    }
+
+    a { color: #0d6efd; }
+
+    .messages {
+      margin: 16px 16px 0;
+      padding: 10px 12px;
+      border-radius: 4px;
+      background: #f8d7da;
+      color: #842029;
+    }
+
+    .messages.success {
+      background: #d1e7dd;
+      color: #0f5132;
+    }
+
+    @media (max-width: 500px) {
+      main { padding: 28px 14px; }
+      h1 { font-size: 25px; }
+    }
+  </style>
+</head>
+<body>
+  <header>Examination Portal</header>
+  <main>
+    <section class="registration-card" aria-labelledby="registration-title">
+      <h1 id="registration-title">{{ role }} Registration</h1>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <p class="messages {{ category }}">{{ message }}</p>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('register', role=role) }}">
+        <input type="hidden" name="role" value="{{ role }}">
+
+        <label for="name">Full Name</label>
+        <input id="name" name="name" type="text" autocomplete="name"
+               value="{{ request.form.get('name', '') }}" required>
+
+        <label for="email">Email Id</label>
+        <input id="email" name="email" type="email" autocomplete="email"
+               value="{{ request.form.get('email', '') }}" required>
+
+        <label for="contact_details">Contact Number</label>
+        <input id="contact_details" name="contact_details" type="tel"
+               autocomplete="tel" value="{{ request.form.get('contact_details', '') }}"
+               required>
+
+        <label for="department">Department</label>
+        <input id="department" name="department" type="text"
+               value="{{ request.form.get('department', '') }}" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password"
+               autocomplete="new-password" minlength="8" required>
+
+        <button type="submit">Register</button>
+      </form>
+
+      <p class="account-prompt">
+        Already have an account? <a href="{{ url_for('login') }}">Login</a>
+      </p>
+    </section>
+  </main>
+</body>
+</html>

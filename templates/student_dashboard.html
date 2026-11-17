@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Dashboard | Examination Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f6fb; color: #253044; font-family: Arial, sans-serif; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 24px; background: #212529; color: #fff; }
+    header h1 { margin: 0; font-size: 20px; }
+    header form { margin: 0; }
+    button, .button { border: 0; border-radius: 5px; padding: 9px 13px; background: #2457d6; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+    header button { border: 1px solid #adb5bd; background: transparent; }
+    main { width: min(1120px, 100%); margin: 0 auto; padding: 24px; }
+    h2 { margin: 0 0 16px; }
+    .section { margin-bottom: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+    .card { padding: 18px; border: 1px solid #dce2ea; border-radius: 8px; background: #fff; }
+    .card h3 { margin: 0 0 8px; }
+    .muted { color: #667085; }
+    .slot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e9ef; }
+    .slot p { margin: 3px 0; }
+    .messages { margin: 0 0 14px; padding: 11px 14px; border-radius: 6px; background: #d1e7dd; color: #0f5132; }
+    .messages.error { background: #f8d7da; color: #842029; }
+    .empty { color: #667085; }
+    @media (max-width: 520px) { header { padding: 12px 14px; } main { padding: 18px 14px; } .slot { align-items: flex-start; flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Student Dashboard</h1>
+    <form method="post" action="{{ url_for('logout') }}"><button type="submit">Logout</button></form>
+  </header>
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}<p class="messages {{ category }}">{{ message }}</p>{% endfor %}
+    {% endwith %}
+    <section class="section">
+      <h2>Available viva examinations</h2>
+      {% if examinations %}
+        <div class="grid">
+          {% for examination in examinations %}
+            <article class="card">
+              <h3>{{ examination.name }}</h3>
+              <p class="muted">{{ examination.course.course_code }} · {{ examination.course.course_name }}</p>
+              <p>{{ examination.examination_type }} · {{ examination.duration }} minutes · {{ examination.maximum_marks }} marks</p>
+              {% if examination.slots %}
+                {% for slot in examination.slots|sort(attribute="date") %}
+                  {% if (slot.date > today or (slot.date == today and slot.start_time > now_time)) and slot.available_seats > 0 and slot.status == "Available" %}
+                    <div class="slot">
+                      <div>
+                        <strong>{{ slot.date.strftime("%d %b %Y") }}</strong>
+                        <p>{{ slot.start_time.strftime("%H:%M") }}–{{ slot.end_time.strftime("%H:%M") }} · {{ slot.available_seats }} seat(s)</p>
+                        <p class="muted">Examiner: {{ slot.examiner.name }}</p>
+                      </div>
+                      {% if examination.id in booked_examination_ids %}
+                        <span class="muted">Already booked</span>
+                      {% else %}
+                        <form method="post" action="{{ url_for('book_slot', slot_id=slot.id) }}">
+                          <button type="submit">Book this slot</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                {% endfor %}
+              {% else %}
+                <p class="empty">No viva slots have been scheduled yet.</p>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="empty">There are no active examinations yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="section">
+      <h2>My bookings and results</h2>
+      {% if bookings %}
+        <div class="grid">
+          {% for booking in bookings %}
+            <article class="card">
+              <h3>{{ booking.slot.examination.name }}</h3>
+              <p class="muted">{{ booking.slot.examination.course.course_code }} · {{ booking.slot.date.strftime("%d %b %Y") }} · {{ booking.slot.start_time.strftime("%H:%M") }}</p>
+              <p>Status: <strong>{{ booking.status }}</strong></p>
+              {% if booking.status == "Completed" and booking.final_marks is not none %}
+                <p>Final marks: <strong>{{ booking.final_marks }} / {{ booking.slot.examination.maximum_marks }}</strong></p>
+                {% if booking.feedback %}<p>Feedback: {{ booking.feedback }}</p>{% endif %}
+                <a class="button" href="{{ url_for('download_scorecard', booking_id=booking.id) }}">Download scorecard (PDF)</a>
+              {% elif booking.status == "Evaluated" %}
+                <p class="muted">Evaluation complete; results are awaiting publication.</p>
+              {% elif booking.status == "Booked" %}
+                <form method="post" action="{{ url_for('cancel_booking', booking_id=booking.id) }}">
+                  <button type="submit">Cancel booking</button>
+                </form>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="empty">You have not booked an examination slot yet.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

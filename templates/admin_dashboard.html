@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard | Examination Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    :root {
+      color-scheme: light;
+      font-family: Arial, sans-serif;
+      color: #253044;
+      background: #f3f6fb;
+    }
+
+    body { margin: 0; min-height: 100vh; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      min-height: 58px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 24px;
+      background: #212529;
+      color: #fff;
+    }
+
+    .brand { margin: 0; font-size: 20px; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+
+    .topbar a,
+    .logout-button {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 1px solid #adb5bd;
+      border-radius: 6px;
+      background: transparent;
+      color: #fff;
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .topbar a:hover,
+    .logout-button:hover { background: #343a40; }
+
+    .layout { display: flex; min-height: calc(100vh - 58px); }
+
+    aside {
+      flex: 0 0 220px;
+      padding: 22px 12px;
+      background: #e4eaf4;
+      border-right: 1px solid #d5dce7;
+    }
+
+    .side-heading {
+      margin: 0 10px 12px;
+      color: #596579;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .side-nav { display: grid; gap: 5px; }
+    .side-nav a {
+      padding: 11px 10px;
+      border-radius: 5px;
+      color: #344054;
+      text-decoration: none;
+    }
+
+    .side-nav a:hover,
+    .side-nav a:focus-visible,
+    .side-nav a.active {
+      background: #fff;
+      color: #174ea6;
+    }
+
+    main { flex: 1; min-width: 0; padding: 24px; }
+    .welcome { margin: 0 0 20px; font-size: 24px; }
+    .summary { margin: 0 0 20px; color: #667085; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .stat-card {
+      min-height: 144px;
+      padding: 20px;
+      border: 1px solid #dce2ea;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 3px 12px rgb(16 24 40 / 6%);
+      scroll-margin-top: 80px;
+    }
+
+    .stat-label { margin: 0; color: #566174; }
+    .stat-value { margin: 16px 0 0; font-size: 32px; font-weight: 700; }
+
+    .notice {
+      margin-top: 18px;
+      padding: 18px 20px;
+      border: 1px solid #dce2ea;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .notice h2 { margin: 0 0 8px; font-size: 19px; }
+    .notice p { margin: 0; color: #667085; }
+
+    .management-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .management-card {
+      min-width: 0;
+      padding: 18px;
+      border: 1px solid #dce2ea;
+      border-radius: 8px;
+      background: #fff;
+      scroll-margin-top: 80px;
+    }
+
+    .management-card h2 { margin: 0 0 14px; font-size: 19px; }
+    .management-card h3 { margin: 18px 0 8px; font-size: 16px; }
+    .management-card form { display: grid; gap: 9px; }
+    .management-card input,
+    .management-card select,
+    .management-card textarea {
+      width: 100%;
+      min-height: 38px;
+      padding: 8px 10px;
+      border: 1px solid #cbd2dc;
+      border-radius: 5px;
+      font: inherit;
+    }
+
+    .management-card textarea { min-height: 70px; resize: vertical; }
+    .management-card button {
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 5px;
+      background: #2457d6;
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .management-card button:hover { background: #1944ad; }
+    .management-card button.reject { background: #a52834; }
+    .record-list { display: grid; gap: 10px; padding: 0; list-style: none; }
+    .record-list li { padding: 10px; border: 1px solid #e3e7ed; border-radius: 5px; }
+    .record-list p { margin: 4px 0; color: #667085; }
+    .inline-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .inline-actions form { display: inline; }
+    .empty-state { color: #667085; }
+
+    .messages {
+      margin: 0 0 16px;
+      padding: 11px 14px;
+      border-radius: 6px;
+      background: #d1e7dd;
+      color: #0f5132;
+    }
+
+    .messages.error { background: #f8d7da; color: #842029; }
+
+    footer {
+      padding: 14px 20px;
+      background: #212529;
+      color: #d1fae5;
+      text-align: center;
+    }
+
+    @media (max-width: 700px) {
+      .layout { display: block; }
+      aside { padding: 12px; }
+      .side-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      main { padding: 18px 14px; }
+    }
+
+    @media (max-width: 480px) {
+      .topbar { padding: 10px 12px; }
+      .brand { font-size: 17px; }
+      .topbar a, .logout-button { padding: 8px; font-size: 14px; }
+      .stats-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand">{{ page_title }}</h1>
+    <div class="topbar-actions">
+      <a href="{{ url_for('admin_dashboard') }}">Dashboard overview</a>
+      <form method="post" action="{{ url_for('logout') }}">
+        <button class="logout-button" type="submit">Logout</button>
+      </form>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside aria-label="Administrator navigation">
+      <p class="side-heading">Administrator</p>
+      <nav class="side-nav">
+        <a class="{{ 'active' if active_section == 'dashboard' else '' }}" href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+        <a class="{{ 'active' if active_section == 'courses' else '' }}" href="{{ url_for('admin_section', section='courses') }}">Courses</a>
+        <a class="{{ 'active' if active_section == 'examiners' else '' }}" href="{{ url_for('admin_section', section='examiners') }}">Examiners</a>
+        <a class="{{ 'active' if active_section == 'students' else '' }}" href="{{ url_for('admin_section', section='students') }}">Students</a>
+        <a class="{{ 'active' if active_section == 'examinations' else '' }}" href="{{ url_for('admin_section', section='examinations') }}">Examinations</a>
+        <a class="{{ 'active' if active_section == 'slots' else '' }}" href="{{ url_for('admin_section', section='slots') }}">Examination slots</a>
+        <a class="{{ 'active' if active_section == 'bookings' else '' }}" href="{{ url_for('admin_section', section='bookings') }}">Bookings</a>
+      </nav>
+    </aside>
+
+    <main>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <p class="messages {{ category }}">{{ message }}</p>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% if active_section == "dashboard" %}
+        <h2 class="welcome">Welcome, {{ current_user.name }}</h2>
+        <p class="summary">Overview of examination portal activity.</p>
+        <section id="statistics" class="stats-grid" aria-label="Portal statistics">
+          <article class="stat-card">
+            <p class="stat-label">Total Courses</p>
+            <p class="stat-value">{{ total_courses }}</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Total Examinations</p>
+            <p class="stat-value">{{ total_examinations }}</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Total Examiners</p>
+            <p class="stat-value">{{ total_examiners }}</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Total Students</p>
+            <p class="stat-value">{{ total_students }}</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Total Examination Slots</p>
+            <p class="stat-value">{{ total_slots }}</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Total Bookings</p>
+            <p class="stat-value">{{ total_bookings }}</p>
+          </article>
+        </section>
+      {% elif active_section == "courses" %}
+        <section class="management-card">
+          <h2>Courses</h2>
+          <form method="post" action="{{ url_for('create_course') }}">
+            <input name="course_code" maxlength="30" placeholder="Course code" required>
+            <input name="course_name" maxlength="150" placeholder="Course name" required>
+            <textarea name="description" placeholder="Description (optional)"></textarea>
+            <button type="submit">Add course</button>
+          </form>
+          <h3>Course catalogue</h3>
+          {% if courses %}
+            <ul class="record-list">
+              {% for course in courses %}
+                <li>
+                  <strong>{{ course.course_code }}</strong> — {{ course.course_name }}
+                  <p>Status: {{ course.status }}</p>
+                  <form method="post" action="{{ url_for('set_course_status', course_id=course.id) }}">
+                    <input type="hidden" name="status" value="{{ 'Inactive' if course.status == 'Active' else 'Active' }}">
+                    <button type="submit">{{ "Deactivate" if course.status == "Active" else "Activate" }} course</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">No courses have been added.</p>
+          {% endif %}
+        </section>
+      {% elif active_section == "examiners" %}
+        <section class="management-card">
+          <h2>Examiner approvals</h2>
+          {% if pending_examiners %}
+            <ul class="record-list">
+              {% for examiner in pending_examiners %}
+                <li>
+                  <strong>{{ examiner.name }}</strong>
+                  <p>{{ examiner.email }} · {{ examiner.department or "No department" }}</p>
+                  <div class="inline-actions">
+                    <form method="post" action="{{ url_for('approve_examiner', examiner_id=examiner.id) }}">
+                      <input type="hidden" name="decision" value="approve">
+                      <button type="submit">Approve</button>
+                    </form>
+                    <form method="post" action="{{ url_for('approve_examiner', examiner_id=examiner.id) }}">
+                      <input type="hidden" name="decision" value="reject">
+                      <button class="reject" type="submit">Reject</button>
+                    </form>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">There are no examiner applications awaiting review.</p>
+          {% endif %}
+          <h3>All examiners</h3>
+          {% if examiners %}
+            <ul class="record-list">
+              {% for examiner in examiners %}
+                <li>{{ examiner.name }} — {{ "Approved" if examiner.is_approved else (examiner.examiner_profile.status if examiner.examiner_profile else "Pending") }}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">No examiners have registered.</p>
+          {% endif %}
+        </section>
+      {% elif active_section == "students" %}
+        <section class="management-card">
+          <h2>Students</h2>
+          {% if students %}
+            <ul class="record-list">
+              {% for student in students %}
+                <li>
+                  <strong>{{ student.name }}</strong>
+                  <p>{{ student.email }} · {{ student.department or "No department" }} · {{ "Active" if student.is_active else "Inactive" }}</p>
+                  <form method="post" action="{{ url_for('set_student_status', student_id=student.id) }}">
+                    <input type="hidden" name="decision" value="{{ 'deactivate' if student.is_active else 'activate' }}">
+                    <button type="submit">{{ "Deactivate" if student.is_active else "Activate" }} account</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">No students have registered.</p>
+          {% endif %}
+        </section>
+      {% elif active_section == "examinations" %}
+        <section class="management-card">
+          <h2>Create an examination</h2>
+          {% if courses and examiners %}
+            <form method="post" action="{{ url_for('create_examination') }}">
+              <input name="name" maxlength="150" placeholder="Examination name" required>
+              <select name="course_id" required>
+                <option value="">Select course</option>
+                {% for course in courses %}
+                  <option value="{{ course.id }}">{{ course.course_code }} — {{ course.course_name }}</option>
+                {% endfor %}
+              </select>
+              <select name="examiner_id" required>
+                <option value="">Assign examiner</option>
+                {% for examiner in examiners %}
+                  <option value="{{ examiner.id }}">{{ examiner.name }}</option>
+                {% endfor %}
+              </select>
+              <input name="examination_type" maxlength="30" placeholder="Type (e.g. Viva)" required>
+              <input name="duration" type="number" min="1" placeholder="Duration in minutes" required>
+              <input name="maximum_marks" type="number" min="0.01" step="0.01" placeholder="Maximum marks" required>
+              <button type="submit">Create examination</button>
+            </form>
+          {% else %}
+            <p class="empty-state">Add a course and approve an examiner before creating an examination.</p>
+          {% endif %}
+          <h3>Examinations</h3>
+          {% if examinations %}
+            <ul class="record-list">
+              {% for examination in examinations %}
+                <li>
+                  <strong>{{ examination.name }}</strong>
+                  <p>{{ examination.course.course_code }} · {{ examination.examination_type }} · {{ examination.assigned_examiner.name }} · {{ examination.status }}</p>
+                  <form method="post" action="{{ url_for('set_examination_status', examination_id=examination.id) }}">
+                    <input type="hidden" name="status" value="{{ 'Draft' if examination.status == 'Active' else 'Active' }}">
+                    <button type="submit">{{ "Unpublish" if examination.status == "Active" else "Publish" }} examination</button>
+                  </form>
+                  <h3>Marking criteria</h3>
+                  {% if examination.rubrics %}
+                    <ul>
+                      {% for rubric in examination.rubrics %}
+                        <li>
+                          {{ rubric.criterion_name }} — {{ rubric.maximum_marks }} marks
+                          {% if not rubric.evaluations %}
+                            <form method="post" action="{{ url_for('delete_rubric', rubric_id=rubric.id) }}">
+                              <button class="reject" type="submit">Delete criterion</button>
+                            </form>
+                          {% endif %}
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  {% else %}
+                    <p class="empty-state">No marking criteria have been added.</p>
+                  {% endif %}
+                  <form method="post" action="{{ url_for('create_rubric', examination_id=examination.id) }}">
+                    <input name="criterion_name" maxlength="150" placeholder="Criterion name" required>
+                    <input name="maximum_marks" type="number" min="0.01" step="0.01" max="{{ examination.maximum_marks }}" placeholder="Maximum marks" required>
+                    <input name="weightage" type="number" min="0" max="100" step="0.01" placeholder="Weightage % (optional)">
+                    <textarea name="description" placeholder="Description (optional)"></textarea>
+                    <button type="submit">Add marking criterion</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">No examinations have been created.</p>
+          {% endif %}
+        </section>
+      {% elif active_section == "slots" %}
+        <section class="management-card">
+          <h2>Examination slots</h2>
+          {% if slots %}
+            <ul class="record-list">
+              {% for slot in slots %}
+                <li>
+                  <strong>{{ slot.examination.name }}</strong>
+                  <p>{{ slot.date.strftime("%d %b %Y") }} · {{ slot.start_time.strftime("%H:%M") }}–{{ slot.end_time.strftime("%H:%M") }}</p>
+                  <p>{{ slot.examiner.name }} · {{ slot.available_seats }} of {{ slot.maximum_student_capacity }} seats available · {{ slot.status }}</p>
+                  <form method="post" action="{{ url_for('set_slot_status', slot_id=slot.id) }}">
+                    <input type="hidden" name="decision" value="{{ 'open' if slot.status == 'Closed' else 'close' }}">
+                    <button type="submit">{{ "Reopen" if slot.status == "Closed" else "Close" }} slot</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">No examination slots have been scheduled.</p>
+          {% endif %}
+        </section>
+      {% elif active_section == "bookings" %}
+        <section class="management-card">
+          <h2>Bookings</h2>
+          {% if bookings %}
+            <ul class="record-list">
+              {% for booking in bookings %}
+                <li>
+                  <strong>{{ booking.student.name }}</strong>
+                  <p>{{ booking.slot.examination.name }} · {{ booking.slot.date.strftime("%d %b %Y") }} · {{ booking.slot.start_time.strftime("%H:%M") }}</p>
+                  <p>{{ booking.status }}{% if booking.final_marks is not none %} · {{ booking.final_marks }} / {{ booking.slot.examination.maximum_marks }} marks{% endif %}</p>
+                  {% if booking.status == "Booked" %}
+                    <form method="post" action="{{ url_for('admin_cancel_booking', booking_id=booking.id) }}">
+                      <button class="reject" type="submit">Cancel booking</button>
+                    </form>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">No bookings have been made.</p>
+          {% endif %}
+        </section>
+      {% endif %}
+    </main>
+  </div>
+
+  <footer>Examination Management Portal</footer>
+</body>
+</html>

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import hmac
 import secrets
@@ -45,6 +45,10 @@ def check_password_hash(password_hash, password):
 db = SQLAlchemy()
 
 
+def utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 class User(UserMixin, db.Model):
     __tablename__ = 'users'
 
@@ -57,7 +61,7 @@ class User(UserMixin, db.Model):
     department = db.Column(db.String(120))
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     is_approved = db.Column(db.Boolean, default=False, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
     examiner_profile = db.relationship(
         "ExaminerProfile",
@@ -188,7 +192,7 @@ class Booking(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     student_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     slot_id = db.Column(db.Integer, db.ForeignKey("examination_slots.id"), nullable=False)
-    booking_date = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    booking_date = db.Column(db.DateTime, default=utcnow, nullable=False)
     status = db.Column(db.String(20), default="Booked", nullable=False)
     final_marks = db.Column(db.Float)
     feedback = db.Column(db.Text)
