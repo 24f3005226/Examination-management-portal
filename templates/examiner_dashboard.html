@@ -6,139 +6,427 @@
   <title>Examiner Dashboard | Examination Portal</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; background: #f3f6fb; color: #253044; font-family: Arial, sans-serif; }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 24px; background: #212529; color: #fff; }
+    :root {
+      font-family: Arial, sans-serif;
+      color: #253044;
+      background: #f3f6fb;
+    }
+    body { margin: 0; min-height: 100vh; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 24px;
+      background: #212529;
+      color: #fff;
+    }
     header h1 { margin: 0; font-size: 20px; }
     header form { margin: 0; }
-    button, .button { border: 0; border-radius: 5px; padding: 9px 13px; background: #2457d6; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+    button, .button {
+      display: inline-block;
+      border: 0;
+      border-radius: 5px;
+      padding: 9px 13px;
+      background: #2457d6;
+      color: #fff;
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button:hover, .button:hover { background: #1944ad; }
     header button { border: 1px solid #adb5bd; background: transparent; }
-    main { width: min(1180px, 100%); margin: 0 auto; padding: 24px; }
-    .exam { margin-bottom: 20px; padding: 20px; border: 1px solid #dce2ea; border-radius: 8px; background: #fff; }
-    .exam h2 { margin: 0 0 6px; }
-    .muted { color: #667085; }
-    .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
-    .panel { padding: 16px; border: 1px solid #e1e6ed; border-radius: 7px; }
-    .panel h3 { margin: 0 0 12px; }
-    form.fields { display: grid; gap: 9px; }
-    input, textarea { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid #cbd2dc; border-radius: 5px; font: inherit; }
-    textarea { min-height: 60px; resize: vertical; }
-    .criterion { display: grid; grid-template-columns: 1fr 100px; gap: 8px; align-items: center; margin: 9px 0; }
-    .criterion label { font-size: 14px; }
-    .table-wrap { overflow-x: auto; margin-top: 16px; }
-    table { width: 100%; border-collapse: collapse; background: #fff; }
-    th, td { padding: 10px; border: 1px solid #e1e6ed; text-align: left; vertical-align: top; }
-    th { background: #f5f7fa; }
-    .messages { margin: 0 0 14px; padding: 11px 14px; border-radius: 6px; background: #d1e7dd; color: #0f5132; }
+    header button:hover { background: #343a40; }
+    .layout { display: flex; min-height: calc(100vh - 56px); }
+    aside {
+      flex: 0 0 235px;
+      padding: 22px 12px;
+      background: #e4eaf4;
+      border-right: 1px solid #d5dce7;
+    }
+    .side-heading {
+      margin: 0 10px 12px;
+      color: #596579;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .side-nav { display: grid; gap: 5px; }
+    .side-nav a {
+      padding: 11px 10px;
+      border-radius: 5px;
+      color: #344054;
+      text-decoration: none;
+    }
+    .side-nav a:hover,
+    .side-nav a:focus-visible,
+    .side-nav a.active {
+      background: #fff;
+      color: #174ea6;
+    }
+    main { flex: 1; min-width: 0; padding: 26px; }
+    .page-heading { margin: 0 0 6px; font-size: 27px; }
+    .page-summary { margin: 0 0 22px; color: #667085; }
+    .messages {
+      margin: 0 0 16px;
+      padding: 11px 14px;
+      border-radius: 6px;
+      background: #d1e7dd;
+      color: #0f5132;
+    }
     .messages.error { background: #f8d7da; color: #842029; }
-    .empty { color: #667085; }
-    .export { display: inline-block; margin-top: 12px; }
-    @media (max-width: 520px) { header { padding: 12px 14px; } main { padding: 18px 14px; } }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 15px;
+      margin-bottom: 22px;
+    }
+    .stat-card, .panel, .exam-card {
+      border: 1px solid #dce2ea;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 3px 12px rgb(16 24 40 / 5%);
+    }
+    .stat-card { padding: 18px; }
+    .stat-label { margin: 0; color: #667085; }
+    .stat-value { margin: 10px 0 0; font-size: 30px; font-weight: 700; }
+    .panel { padding: 20px; margin-bottom: 18px; }
+    .panel h2, .panel h3 { margin: 0 0 14px; }
+    .panel h2 { font-size: 20px; }
+    .panel h3 { font-size: 17px; }
+    .panel p:last-child { margin-bottom: 0; }
+    .quick-links { display: flex; flex-wrap: wrap; gap: 10px; }
+    .exam-list { display: grid; gap: 16px; }
+    .exam-card { min-width: 0; padding: 20px; }
+    .exam-card h2 { margin: 0 0 7px; font-size: 21px; }
+    .muted, .empty { color: #667085; }
+    .exam-meta { margin: 0 0 16px; color: #667085; }
+    .criteria-list { margin: 0 0 16px; padding-left: 22px; }
+    .criteria-list li { margin: 6px 0; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .form-grid label, .fields label { display: grid; gap: 6px; }
+    .form-grid .full-width, .form-grid button { grid-column: 1 / -1; }
+    input, select, textarea {
+      width: 100%;
+      min-height: 39px;
+      padding: 8px 10px;
+      border: 1px solid #cbd2dc;
+      border-radius: 5px;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+    }
+    textarea { min-height: 74px; resize: vertical; }
+    form.fields { display: grid; gap: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td {
+      padding: 11px;
+      border-bottom: 1px solid #e1e6ed;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f5f7fa; white-space: nowrap; }
+    .status { display: inline-block; padding: 4px 8px; border-radius: 20px; background: #e9eef8; font-size: 13px; }
+    .slot-edit { min-width: 250px; }
+    .slot-edit summary { color: #174ea6; cursor: pointer; }
+    .slot-edit form { margin-top: 12px; }
+    .booking-card {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) minmax(260px, 2fr);
+      gap: 18px;
+      padding: 18px 0;
+      border-top: 1px solid #e1e6ed;
+    }
+    .booking-card:first-of-type { border-top: 0; }
+    .booking-card h3 { margin: 0 0 6px; }
+    .criterion { display: grid; grid-template-columns: 1fr 120px; gap: 10px; align-items: center; }
+    .criterion label { font-size: 14px; }
+    .inline-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .secondary { background: #667085; }
+    .secondary:hover { background: #475467; }
+    .empty { padding: 12px 0; }
+    @media (max-width: 760px) {
+      .layout { display: block; }
+      aside { padding: 12px; }
+      .side-nav { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+      main { padding: 20px 14px; }
+    }
+    @media (max-width: 560px) {
+      header { padding: 12px 14px; }
+      .page-heading { font-size: 23px; }
+      .form-grid, .booking-card { grid-template-columns: 1fr; }
+      .form-grid .full-width, .form-grid button { grid-column: auto; }
+    }
   </style>
 </head>
 <body>
   <header>
     <h1>Examiner Dashboard</h1>
-    <form method="post" action="{{ url_for('logout') }}"><button type="submit">Logout</button></form>
+    <form method="post" action="{{ url_for('logout') }}">
+      <button type="submit">Logout</button>
+    </form>
   </header>
-  <main>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}<p class="messages {{ category }}">{{ message }}</p>{% endfor %}
-    {% endwith %}
-    <h2>Assigned examinations</h2>
-    {% if examinations %}
-      {% for examination in examinations %}
-        <section class="exam">
-          <h2>{{ examination.name }}</h2>
-          <p class="muted">{{ examination.course.course_code }} · {{ examination.examination_type }} · {{ examination.maximum_marks }} marks · {{ examination.status }}</p>
-          <div class="columns">
-            <section class="panel">
-              <h3>Schedule a viva slot</h3>
-              <form class="fields" method="post" action="{{ url_for('create_slot', examination_id=examination.id) }}">
-                <label>Date <input type="date" name="date" min="{{ today }}" required></label>
-                <label>Start time <input type="time" name="start_time" required></label>
-                <label>End time <input type="time" name="end_time" required></label>
-                <label>Student capacity <input type="number" name="maximum_student_capacity" min="1" value="1" required></label>
-                <button type="submit">Add slot</button>
-              </form>
-            </section>
-            <section class="panel">
-              <h3>Viva marking criteria</h3>
-              {% if examination.rubrics %}
-                <ul>
-                  {% for rubric in examination.rubrics %}
-                    <li>{{ rubric.criterion_name }} — {{ rubric.maximum_marks }} marks{% if rubric.weightage is not none %} ({{ rubric.weightage }}%){% endif %}</li>
-                  {% endfor %}
-                </ul>
-              {% else %}
-                <p class="empty">Add criteria before grading students.</p>
-              {% endif %}
-              <form class="fields" method="post" action="{{ url_for('create_rubric', examination_id=examination.id) }}">
-                <input name="criterion_name" maxlength="150" placeholder="Criterion name" required>
-                <input name="maximum_marks" type="number" min="0.01" step="0.01" max="{{ examination.maximum_marks }}" placeholder="Maximum marks" required>
-                <input name="weightage" type="number" min="0" max="100" step="0.01" placeholder="Weightage % (optional)">
-                <textarea name="description" placeholder="Description (optional)"></textarea>
-                <button type="submit">Add criterion</button>
-              </form>
-            </section>
+
+  <div class="layout">
+    <aside aria-label="Examiner navigation">
+      <p class="side-heading">{{ current_user.name }}</p>
+      <nav class="side-nav">
+        <a class="{{ 'active' if active_section == 'overview' else '' }}" href="{{ url_for('examiner_dashboard', section='overview') }}">Overview</a>
+        <a class="{{ 'active' if active_section == 'examinations' else '' }}" href="{{ url_for('examiner_dashboard', section='examinations') }}">Assigned Examinations</a>
+        <a class="{{ 'active' if active_section == 'slots' else '' }}" href="{{ url_for('examiner_dashboard', section='slots') }}">Examination Slots</a>
+        <a class="{{ 'active' if active_section == 'students' else '' }}" href="{{ url_for('examiner_dashboard', section='students') }}">Booked Students</a>
+        <a class="{{ 'active' if active_section == 'evaluations' else '' }}" href="{{ url_for('examiner_dashboard', section='evaluations') }}">Evaluations</a>
+      </nav>
+    </aside>
+
+    <main>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <p class="messages {{ category }}">{{ message }}</p>
+        {% endfor %}
+      {% endwith %}
+
+      {% if active_section == "overview" %}
+        <h2 class="page-heading">Welcome, {{ current_user.name }}</h2>
+        <p class="page-summary">Your examination schedule and evaluation activity at a glance.</p>
+        <section class="stats-grid" aria-label="Examiner summary">
+          <article class="stat-card">
+            <p class="stat-label">Assigned examinations</p>
+            <p class="stat-value">{{ examinations|length }}</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Created examination slots</p>
+            <p class="stat-value">{{ slots|length }}</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Students booked</p>
+            <p class="stat-value">{{ total_students_booked }}</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Pending evaluations</p>
+            <p class="stat-value">{{ pending_evaluations }}</p>
+          </article>
+        </section>
+        <section class="panel">
+          <h2>Quick access</h2>
+          <div class="quick-links">
+            <a class="button" href="{{ url_for('examiner_dashboard', section='examinations') }}">View examinations</a>
+            <a class="button" href="{{ url_for('examiner_dashboard', section='slots') }}">Manage slots</a>
+            <a class="button" href="{{ url_for('examiner_dashboard', section='students') }}">View booked students</a>
+            <a class="button" href="{{ url_for('examiner_dashboard', section='evaluations') }}">Review evaluations</a>
           </div>
-          <h3>Scheduled viva slots and students</h3>
-          {% set has_bookings = namespace(value=false) %}
-          {% for slot in examination.slots %}
-            {% if slot.bookings %}{% set has_bookings.value = true %}{% endif %}
-          {% endfor %}
-          {% if has_bookings.value %}
+        </section>
+      {% elif active_section == "examinations" %}
+        <h2 class="page-heading">Assigned Examinations</h2>
+        <p class="page-summary">Review your examinations and define their grading rubrics.</p>
+        {% if examinations %}
+          <div class="exam-list">
+            {% for examination in examinations %}
+              <section class="exam-card">
+                <h2>{{ examination.name }}</h2>
+                <p class="exam-meta">{{ examination.course.course_code }} · {{ examination.examination_type }} · {{ examination.maximum_marks }} marks · {{ examination.status }}</p>
+                <h3>Marking criteria</h3>
+                {% if examination.rubrics %}
+                  <ul class="criteria-list">
+                    {% for rubric in examination.rubrics %}
+                      <li>{{ rubric.criterion_name }} — {{ rubric.maximum_marks }} marks{% if rubric.weightage is not none %} ({{ rubric.weightage }}%){% endif %}{% if rubric.description %}<br><span class="muted">{{ rubric.description }}</span>{% endif %}</li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <p class="empty">Add marking criteria before evaluating students.</p>
+                {% endif %}
+                <details>
+                  <summary>Add a marking criterion</summary>
+                  <form class="fields" method="post" action="{{ url_for('create_rubric', examination_id=examination.id) }}">
+                    <label>Criterion name <input name="criterion_name" maxlength="150" required></label>
+                    <label>Maximum marks <input name="maximum_marks" type="number" min="0.01" step="0.01" max="{{ examination.maximum_marks }}" required></label>
+                    <label>Weightage (%) <input name="weightage" type="number" min="0" max="100" step="0.01"></label>
+                    <label>Description <textarea name="description"></textarea></label>
+                    <button type="submit">Add criterion</button>
+                  </form>
+                </details>
+                <div class="inline-actions">
+                  <a class="button secondary" href="{{ url_for('export_results', examination_id=examination.id) }}">Download results (CSV)</a>
+                </div>
+              </section>
+            {% endfor %}
+          </div>
+        {% else %}
+          <section class="panel"><p class="empty">No examinations have been assigned to your account yet.</p></section>
+        {% endif %}
+      {% elif active_section == "slots" %}
+        <h2 class="page-heading">Examination Slots</h2>
+        <p class="page-summary">Create slots and update them before students book.</p>
+        <section class="panel">
+          <h2>Create a slot</h2>
+          {% if slot_creation_examinations %}
+            <form class="form-grid" method="post" action="{{ url_for('create_slot') }}">
+              <label>Examination
+                <select name="examination_id" required>
+                  <option value="">Select an examination</option>
+                  {% for examination in slot_creation_examinations %}
+                    <option value="{{ examination.id }}">{{ examination.name }} — {{ examination.course.course_code }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>Date <input type="date" name="date" min="{{ today }}" required></label>
+              <label>Start time <input type="time" name="start_time" required></label>
+              <label>End time <input type="time" name="end_time" required></label>
+              <label>Student capacity <input type="number" name="maximum_student_capacity" min="1" value="1" required></label>
+              <button type="submit">Create slot</button>
+            </form>
+          {% elif examinations %}
+            <p class="empty">The administrator has currently closed slot creation for your examinations.</p>
+          {% else %}
+            <p class="empty">You need an assigned examination before creating a slot.</p>
+          {% endif %}
+        </section>
+        <section class="panel">
+          <h2>Your created slots</h2>
+          {% if slots %}
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Student</th><th>Viva date</th><th>Status</th><th>Marks / {{ examination.maximum_marks }}</th><th>Evaluation</th></tr></thead>
+                <thead>
+                  <tr><th>Examination</th><th>Date and time</th><th>Students / capacity</th><th>Status</th><th>Update</th></tr>
+                </thead>
                 <tbody>
-                  {% for slot in examination.slots|sort(attribute="date") %}
-                    {% for booking in slot.bookings %}
-                      <tr>
-                        <td>{{ booking.student.name }}<br><span class="muted">{{ booking.student.email }}</span></td>
-                        <td>{{ slot.date.strftime("%d %b %Y") }}<br>{{ slot.start_time.strftime("%H:%M") }}–{{ slot.end_time.strftime("%H:%M") }}</td>
-                        <td>{{ booking.status }}</td>
-                        <td>{{ booking.final_marks if booking.final_marks is not none else "—" }}</td>
-                        <td>
-                          {% if booking.status != "Cancelled" and examination.rubrics %}
-                            <form class="fields" method="post" action="{{ url_for('evaluate_booking', booking_id=booking.id) }}">
-                              {% for rubric in examination.rubrics %}
-                                {% set existing = booking.evaluations|selectattr("rubric_id", "equalto", rubric.id)|first %}
-                                <div class="criterion">
-                                  <label for="marks-{{ booking.id }}-{{ rubric.id }}">{{ rubric.criterion_name }} (max {{ rubric.maximum_marks }})</label>
-                                  <input id="marks-{{ booking.id }}-{{ rubric.id }}" name="marks_{{ rubric.id }}" type="number" min="0" max="{{ rubric.maximum_marks }}" step="0.01" value="{{ existing.marks if existing else '' }}" required>
-                                </div>
-                              {% endfor %}
-                              <textarea name="feedback" placeholder="Feedback (optional)">{{ booking.feedback or "" }}</textarea>
-                              <button type="submit">Save marks</button>
+                  {% for slot in slots %}
+                    <tr>
+                      <td>{{ slot.examination.name }}<br><span class="muted">{{ slot.examination.course.course_code }}</span></td>
+                      <td>{{ slot.date.strftime("%d %b %Y") }}<br>{{ slot.start_time.strftime("%H:%M") }}–{{ slot.end_time.strftime("%H:%M") }}</td>
+                      <td>{{ slot.maximum_student_capacity - slot.available_seats }} / {{ slot.maximum_student_capacity }} booked</td>
+                      <td><span class="status">{{ slot.status }}</span></td>
+                      <td class="slot-edit">
+                        {% if not slot.bookings %}
+                          <details>
+                            <summary>Edit slot</summary>
+                            <form class="fields" method="post" action="{{ url_for('update_slot', slot_id=slot.id) }}">
+                              <label>Date <input type="date" name="date" min="{{ today }}" value="{{ slot.date.isoformat() }}" required></label>
+                              <label>Start time <input type="time" name="start_time" value="{{ slot.start_time.strftime('%H:%M') }}" required></label>
+                              <label>End time <input type="time" name="end_time" value="{{ slot.end_time.strftime('%H:%M') }}" required></label>
+                              <label>Student capacity <input type="number" name="maximum_student_capacity" min="1" value="{{ slot.maximum_student_capacity }}" required></label>
+                              <button type="submit">Save changes</button>
                             </form>
-                            {% if booking.status == "Evaluated" %}
-                              <form method="post" action="{{ url_for('finalize_evaluation', booking_id=booking.id) }}">
-                                <button type="submit">Finalize and publish result</button>
-                              </form>
-                            {% elif booking.status == "Completed" %}
-                              <p class="muted">Result published</p>
-                            {% endif %}
-                          {% elif booking.status == "Cancelled" %}
-                            <span class="muted">Cancelled</span>
-                          {% else %}
-                            <span class="muted">Add criteria to evaluate.</span>
-                          {% endif %}
-                        </td>
-                      </tr>
-                    {% endfor %}
+                          </details>
+                        {% else %}
+                          <span class="muted">Locked after booking</span>
+                        {% endif %}
+                      </td>
+                    </tr>
                   {% endfor %}
                 </tbody>
               </table>
             </div>
           {% else %}
-            <p class="empty">No students have booked this examination yet.</p>
+            <p class="empty">You have not created any examination slots yet.</p>
           {% endif %}
-          <a class="button export" href="{{ url_for('export_results', examination_id=examination.id) }}">Download results spreadsheet (CSV)</a>
         </section>
-      {% endfor %}
-    {% else %}
-      <p class="empty">No examinations have been assigned to your account yet.</p>
-    {% endif %}
-  </main>
+      {% elif active_section == "students" %}
+        <h2 class="page-heading">Booked Students</h2>
+        <p class="page-summary">Students booked into your examination slots.</p>
+        <section class="panel">
+          {% if active_bookings %}
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Student</th><th>Examination</th><th>Slot</th><th>Status</th><th>Marks</th></tr>
+                </thead>
+                <tbody>
+                  {% for booking in active_bookings %}
+                    <tr>
+                      <td>{{ booking.student.name }}<br><span class="muted">{{ booking.student.email }}</span></td>
+                      <td>{{ booking.slot.examination.name }}<br><span class="muted">{{ booking.slot.examination.course.course_code }}</span></td>
+                      <td>{{ booking.slot.date.strftime("%d %b %Y") }}<br>{{ booking.slot.start_time.strftime("%H:%M") }}–{{ booking.slot.end_time.strftime("%H:%M") }}</td>
+                      <td><span class="status">{{ booking.status }}</span></td>
+                      <td>{{ booking.final_marks if booking.final_marks is not none else "—" }} / {{ booking.slot.examination.maximum_marks }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="empty">No students have booked your slots yet.</p>
+          {% endif %}
+        </section>
+      {% elif active_section == "evaluations" %}
+        <h2 class="page-heading">Evaluations</h2>
+        <p class="page-summary">Grade students using examination rubrics, add remarks, and publish completed results.</p>
+        <section class="panel">
+          <h2>Pending and saved evaluations</h2>
+          {% set has_evaluations = namespace(value=false) %}
+          {% for booking in bookings %}
+            {% if booking.status in ["Booked", "Evaluated"] %}
+              {% set has_evaluations.value = true %}
+              <article class="booking-card">
+                <div>
+                  <h3>{{ booking.student.name }}</h3>
+                  <p class="muted">{{ booking.slot.examination.name }}</p>
+                  <p class="muted">{{ booking.slot.date.strftime("%d %b %Y") }} · {{ booking.status }}</p>
+                </div>
+                <div>
+                  {% if booking.slot.examination.rubrics %}
+                    <form class="fields" method="post" action="{{ url_for('evaluate_booking', booking_id=booking.id) }}">
+                      {% for rubric in booking.slot.examination.rubrics %}
+                        {% set existing = booking.evaluations|selectattr("rubric_id", "equalto", rubric.id)|first %}
+                        <div class="criterion">
+                          <label for="marks-{{ booking.id }}-{{ rubric.id }}">{{ rubric.criterion_name }} (max {{ rubric.maximum_marks }})</label>
+                          <input id="marks-{{ booking.id }}-{{ rubric.id }}" name="marks_{{ rubric.id }}" type="number" min="0" max="{{ rubric.maximum_marks }}" step="0.01" value="{{ existing.marks if existing else '' }}" required>
+                        </div>
+                      {% endfor %}
+                      <label>Remarks / feedback
+                        <textarea name="feedback" placeholder="Enter remarks for this student">{{ booking.feedback or "" }}</textarea>
+                      </label>
+                      <div class="inline-actions">
+                        <button type="submit">Save marks and remarks</button>
+                        {% if booking.status == "Evaluated" %}
+                          <button formaction="{{ url_for('finalize_evaluation', booking_id=booking.id) }}" formmethod="post" class="secondary">Finalize and publish</button>
+                        {% endif %}
+                      </div>
+                    </form>
+                  {% else %}
+                    <p class="empty">Add a rubric to this examination before grading.</p>
+                    <a href="{{ url_for('examiner_dashboard', section='examinations') }}">Go to assigned examinations</a>
+                  {% endif %}
+                </div>
+              </article>
+            {% endif %}
+          {% endfor %}
+          {% if not has_evaluations.value %}
+            <p class="empty">There are no pending evaluations.</p>
+          {% endif %}
+        </section>
+        <section class="panel">
+          <h2>Published evaluations</h2>
+          {% set completed_bookings = bookings|selectattr("status", "equalto", "Completed")|list %}
+          {% if completed_bookings %}
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Student</th><th>Examination</th><th>Marks</th><th>Remarks</th><th>Results</th></tr></thead>
+                <tbody>
+                  {% for booking in completed_bookings %}
+                    <tr>
+                      <td>{{ booking.student.name }}</td>
+                      <td>{{ booking.slot.examination.name }}</td>
+                      <td>{{ booking.final_marks }} / {{ booking.slot.examination.maximum_marks }}</td>
+                      <td>{{ booking.feedback or "—" }}</td>
+                      <td><a href="{{ url_for('export_results', examination_id=booking.slot.examination_id) }}">Download CSV</a></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="empty">No evaluations have been published yet.</p>
+          {% endif %}
+        </section>
+      {% endif %}
+    </main>
+  </div>
 </body>
 </html>

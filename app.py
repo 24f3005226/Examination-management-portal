@@ -29,7 +29,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from sqlalchemy import update
+from sqlalchemy import or_, update
 from sqlalchemy.exc import IntegrityError
 
 from models import (
@@ -69,6 +69,11 @@ login_manager.login_view = "login"
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
+
+
+def is_schedule_window_open(start, end):
+    now = datetime.now()
+    return (start is None or start <= now) and (end is None or now <= end)
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -194,6 +199,7 @@ def admin_section(section):
         "examiners": "Examiners",
         "students": "Students",
         "examinations": "Examinations",
+        "rubrics": "Manage Examination Rubrics",
         "slots": "Examination Slots",
         "bookings": "Bookings",
     }
@@ -207,23 +213,98 @@ def admin_section(section):
     if section == "courses":
         context["courses"] = Course.query.order_by(Course.course_code).all()
     elif section == "examiners":
-        context["examiners"] = User.query.filter_by(
-            role="Examiner"
-        ).order_by(User.name).all()
-        context["pending_examiners"] = User.query.filter_by(
-            role="Examiner", is_approved=False
-        ).order_by(User.name).all()
+        search = request.args.get("q", "").strip()
+        context["search"] = search
+        examiners_query = User.query.filter_by(role="Examiner")
+        if search:
+            examiners_query = examiners_query.filter(
+                or_(
+                    User.name.ilike(f"%{search}%"),
+                    User.email.ilike(f"%{search}%"),
+                    User.department.ilike(f"%{search}%"),
+                )
+            )
+        context["examiners"] = examiners_query.order_by(User.name).all()
+        context["pending_examiners"] = [
+            examiner
+            for examiner in context["examiners"]
+            if not examiner.is_approved
+        ]
     elif section == "students":
-        context["students"] = User.query.filter_by(
-            role="Student"
-        ).order_by(User.name).all()
+        search = request.args.get("q", "").strip()
+        context["search"] = search
+        students_query = User.query.filter_by(role="Student")
+        if search:
+            students_query = students_query.filter(
+                or_(
+                    User.name.ilike(f"%{search}%"),
+                    User.email.ilike(f"%{search}%"),
+                    User.department.ilike(f"%{search}%"),
+                )
+            )
+        context["students"] = students_query.order_by(User.name).all()
     elif section == "examinations":
         context["courses"] = Course.query.order_by(Course.course_code).all()
         context["examiners"] = User.query.filter_by(
             role="Examiner", is_approved=True, is_active=True
         ).order_by(User.name).all()
-        context["examinations"] = Examination.query.order_by(
+        now = datetime.now()
+        search = request.args.get("q", "").strip()
+        context["search"] = search
+        examinations_query = Examination.query.join(
+            Examination.course
+        ).join(Examination.assigned_examiner)
+        if search:
+            examinations_query = examinations_query.filter(
+                or_(
+                    Examination.name.ilike(f"%{search}%"),
+                    Course.course_code.ilike(f"%{search}%"),
+                    Course.course_name.ilike(f"%{search}%"),
+                    User.name.ilike(f"%{search}%"),
+                    User.email.ilike(f"%{search}%"),
+                )
+            )
+        context["examinations"] = examinations_query.order_by(
             Examination.id.desc()
+        ).all()
+        context["schedule_states"] = {
+            examination.id: {
+                "slot_creation_open": is_schedule_window_open(
+                    examination.slot_creation_start,
+                    examination.slot_creation_end,
+                ),
+                "slot_booking_open": is_schedule_window_open(
+                    examination.slot_booking_start,
+                    examination.slot_booking_end,
+                ),
+                "booking_deadline": (
+                    examination.slot_booking_end
+                    if examination.slot_booking_end
+                    and examination.slot_booking_end > now
+                    else None
+                ),
+            }
+            for examination in context["examinations"]
+        }
+    elif section == "rubrics":
+        context["examinations"] = Examination.query.order_by(
+            Examination.name, Examination.id
+        ).all()
+        search = request.args.get("q", "").strip()
+        context["rubric_search"] = search
+        rubrics_query = ExaminationRubric.query.join(
+            Examination
+        ).join(Course)
+        if search:
+            filters = [
+                Course.course_code.ilike(f"%{search}%"),
+                Examination.name.ilike(f"%{search}%"),
+            ]
+            if search.isdigit():
+                filters.append(ExaminationRubric.id == int(search))
+            rubrics_query = rubrics_query.filter(or_(*filters))
+        context["rubrics"] = rubrics_query.order_by(
+            ExaminationRubric.id.desc()
         ).all()
     elif section == "slots":
         context["slots"] = ExaminationSlot.query.order_by(
@@ -233,6 +314,15 @@ def admin_section(section):
         context["bookings"] = Booking.query.order_by(
             Booking.booking_date.desc()
         ).all()
+        now = datetime.now()
+        context["available_reschedule_slots"] = [
+            slot
+            for slot in ExaminationSlot.query.filter_by(
+                status="Available"
+            ).filter(ExaminationSlot.available_seats > 0).all()
+            if slot.date > now.date()
+            or (slot.date == now.date() and slot.start_time > now.time())
+        ]
 
     return render_template("admin_dashboard.html", **context)
 
@@ -405,13 +495,127 @@ def set_examination_status(examination_id):
     return redirect(url_for("admin_section", section="examinations"))
 
 
+@app.route(
+    "/admin/examinations/<int:examination_id>/examiner",
+    methods=["POST"],
+)
+@roles_required("Admin")
+def reassign_examiner(examination_id):
+    examination = db.get_or_404(Examination, examination_id)
+    try:
+        examiner_id = int(request.form.get("examiner_id", ""))
+    except ValueError:
+        flash("Select a valid examiner.", "error")
+        return redirect(url_for("admin_section", section="examinations"))
+
+    examiner = db.session.get(User, examiner_id)
+    if not examiner or examiner.role != "Examiner":
+        flash("Select a valid examiner.", "error")
+    elif examiner.id == examination.examiner_id:
+        flash("That examiner is already assigned.", "error")
+    elif not examiner.is_active or not examiner.is_approved:
+        flash("The examiner must be active and approved.", "error")
+    else:
+        assigned_slots = examination.slots
+        has_schedule_conflict = any(
+            ExaminationSlot.query.filter(
+                ExaminationSlot.examiner_id == examiner.id,
+                ExaminationSlot.examination_id != examination.id,
+                ExaminationSlot.date == slot.date,
+                ExaminationSlot.start_time < slot.end_time,
+                ExaminationSlot.end_time > slot.start_time,
+            ).first()
+            for slot in assigned_slots
+        )
+        if has_schedule_conflict:
+            flash(
+                "The examiner already has an overlapping slot in that time.",
+                "error",
+            )
+        else:
+            examination.examiner_id = examiner.id
+            for slot in assigned_slots:
+                slot.examiner_id = examiner.id
+            db.session.commit()
+            flash("Examination examiner reassigned.", "success")
+    return redirect(url_for("admin_section", section="examinations"))
+
+
+@app.route(
+    "/admin/examinations/<int:examination_id>/schedule",
+    methods=["POST"],
+)
+@roles_required("Admin")
+def set_examination_schedule(examination_id):
+    examination = db.get_or_404(Examination, examination_id)
+    window = request.form.get("window")
+    decision = request.form.get("decision")
+    if window not in {"slot_creation", "slot_booking"}:
+        abort(400)
+    if decision == "deadline":
+        if window != "slot_booking":
+            abort(400)
+        try:
+            deadline = datetime.fromisoformat(request.form.get("deadline", ""))
+        except ValueError:
+            flash("Enter a valid booking deadline.", "error")
+            return redirect(url_for("admin_section", section="examinations"))
+        if deadline.tzinfo is not None or deadline <= datetime.now():
+            flash("The booking deadline must be in the future.", "error")
+            return redirect(url_for("admin_section", section="examinations"))
+        examination.slot_booking_start = None
+        examination.slot_booking_end = deadline
+        db.session.commit()
+        flash("Student booking deadline updated.", "success")
+        return redirect(url_for("admin_section", section="examinations"))
+    if decision not in {"open", "close"}:
+        abort(400)
+
+    start_attribute = (
+        "slot_creation_start" if window == "slot_creation" else "slot_booking_start"
+    )
+    end_attribute = (
+        "slot_creation_end" if window == "slot_creation" else "slot_booking_end"
+    )
+    if decision == "open":
+        setattr(examination, start_attribute, None)
+        setattr(examination, end_attribute, None)
+    else:
+        setattr(examination, start_attribute, None)
+        setattr(examination, end_attribute, datetime.now())
+
+    db.session.commit()
+    activity = (
+        "Examiner slot creation"
+        if window == "slot_creation"
+        else "Student slot booking"
+    )
+    flash(f"{activity} {'opened' if decision == 'open' else 'closed'}.", "success")
+    return redirect(url_for("admin_section", section="examinations"))
+
+
 @app.route("/student/dashboard")
 @roles_required("Student")
 def student_dashboard():
     now = datetime.now()
+    search = request.args.get("q", "").strip()
+    examinations_query = Examination.query.join(Course).join(
+        Examination.assigned_examiner
+    ).filter(
+        Examination.status == "Active", Course.status == "Active"
+    )
+    if search:
+        examinations_query = examinations_query.filter(
+            or_(
+                Examination.name.ilike(f"%{search}%"),
+                Examination.examination_type.ilike(f"%{search}%"),
+                Course.course_code.ilike(f"%{search}%"),
+                Course.course_name.ilike(f"%{search}%"),
+                User.name.ilike(f"%{search}%"),
+            )
+        )
     examinations = (
-        Examination.query.join(Course)
-        .filter(Examination.status == "Active", Course.status == "Active")
+        examinations_query
         .order_by(Examination.id.desc())
         .all()
     )
@@ -427,10 +631,65 @@ def student_dashboard():
         "student_dashboard.html",
         examinations=examinations,
         bookings=bookings,
+        upcoming_bookings=[
+            booking
+            for booking in bookings
+            if booking.status in {"Booked", "Evaluated"}
+            and (
+                booking.slot.date > now.date()
+                or (
+                    booking.slot.date == now.date()
+                    and booking.slot.start_time > now.time()
+                )
+            )
+        ],
+        search_query=search,
         booked_examination_ids=booked_examination_ids,
+        booking_windows_open={
+            examination.id: is_schedule_window_open(
+                examination.slot_booking_start,
+                examination.slot_booking_end,
+            )
+            for examination in examinations
+        },
         today=now.date(),
         now_time=now.time(),
     )
+
+
+@app.route("/student/profile", methods=["POST"])
+@roles_required("Student")
+def update_student_profile():
+    name = request.form.get("name", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    contact_details = request.form.get("contact_details", "").strip()
+    department = request.form.get("department", "").strip()
+
+    if not all((name, email, contact_details, department)):
+        flash("Complete every profile field.", "error")
+    elif (
+        len(name) > 120
+        or len(email) > 120
+        or len(contact_details) > 255
+        or len(department) > 120
+    ):
+        flash("One or more profile fields are too long.", "error")
+    elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        flash("Enter a valid email address.", "error")
+    elif User.query.filter(User.email == email, User.id != current_user.id).first():
+        flash("An account with that email already exists.", "error")
+    else:
+        current_user.name = name
+        current_user.email = email
+        current_user.contact_details = contact_details
+        current_user.department = department
+        try:
+            db.session.commit()
+            flash("Profile updated.", "success")
+        except IntegrityError:
+            db.session.rollback()
+            flash("An account with that email already exists.", "error")
+    return redirect(url_for("student_dashboard", _anchor="profile"))
 
 
 @app.route("/student/slots/<int:slot_id>/book", methods=["POST"])
@@ -441,6 +700,11 @@ def book_slot(slot_id):
     now = datetime.now()
     if examination.status != "Active" or examination.course.status != "Active":
         flash("This examination is not open for booking.", "error")
+        return redirect(url_for("student_dashboard"))
+    if not is_schedule_window_open(
+        examination.slot_booking_start, examination.slot_booking_end
+    ):
+        flash("Student slot booking is currently closed.", "error")
         return redirect(url_for("student_dashboard"))
     if (
         slot.date < now.date()
@@ -504,6 +768,11 @@ def cancel_booking(booking_id):
         flash("Only active bookings can be cancelled.", "error")
     elif booking.final_marks is not None:
         flash("A completed viva booking cannot be cancelled.", "error")
+    elif not is_schedule_window_open(
+        booking.slot.examination.slot_booking_start,
+        booking.slot.examination.slot_booking_end,
+    ):
+        flash("This booking can no longer be cancelled after the booking deadline.", "error")
     else:
         booking.status = "Cancelled"
         booking.slot.available_seats = min(
@@ -539,6 +808,95 @@ def admin_cancel_booking(booking_id):
             )
         db.session.commit()
         flash("Booking cancelled.", "success")
+    return redirect(url_for("admin_section", section="bookings"))
+
+
+@app.route(
+    "/admin/bookings/<int:booking_id>/reschedule",
+    methods=["POST"],
+)
+@roles_required("Admin")
+def reschedule_booking(booking_id):
+    booking = db.get_or_404(Booking, booking_id)
+    if booking.status != "Booked" or booking.final_marks is not None:
+        flash("Only unfinished active bookings can be rescheduled.", "error")
+        return redirect(url_for("admin_section", section="bookings"))
+
+    try:
+        target_slot_id = int(request.form.get("slot_id", ""))
+    except ValueError:
+        flash("Select a valid examination slot.", "error")
+        return redirect(url_for("admin_section", section="bookings"))
+
+    target_slot = db.session.get(ExaminationSlot, target_slot_id)
+    now = datetime.now()
+    if (
+        not target_slot
+        or target_slot.id == booking.slot_id
+        or target_slot.examination_id != booking.slot.examination_id
+        or target_slot.status != "Available"
+        or target_slot.available_seats < 1
+        or target_slot.date < now.date()
+        or (
+            target_slot.date == now.date()
+            and target_slot.start_time <= now.time()
+        )
+    ):
+        flash("Select an available future slot for the same examination.", "error")
+        return redirect(url_for("admin_section", section="bookings"))
+
+    another_active_booking = Booking.query.join(ExaminationSlot).filter(
+        Booking.student_id == booking.student_id,
+        Booking.id != booking.id,
+        Booking.status != "Cancelled",
+        ExaminationSlot.examination_id == target_slot.examination_id,
+    ).first()
+    if another_active_booking:
+        flash("This student already has an active booking for the examination.", "error")
+        return redirect(url_for("admin_section", section="bookings"))
+
+    result = db.session.execute(
+        update(ExaminationSlot)
+        .where(
+            ExaminationSlot.id == target_slot.id,
+            ExaminationSlot.status == "Available",
+            ExaminationSlot.available_seats > 0,
+        )
+        .values(available_seats=ExaminationSlot.available_seats - 1)
+    )
+    if result.rowcount != 1:
+        db.session.rollback()
+        flash("That slot is no longer available.", "error")
+        return redirect(url_for("admin_section", section="bookings"))
+
+    db.session.refresh(target_slot)
+    if target_slot.available_seats == 0:
+        target_slot.status = "Full"
+
+    original_slot = booking.slot
+    cancelled_target_booking = Booking.query.filter_by(
+        student_id=booking.student_id,
+        slot_id=target_slot.id,
+        status="Cancelled",
+    ).first()
+    if cancelled_target_booking:
+        booking.status = "Cancelled"
+        cancelled_target_booking.status = "Booked"
+        cancelled_target_booking.booking_date = now
+    else:
+        booking.slot = target_slot
+        booking.booking_date = now
+
+    original_slot.available_seats = min(
+        original_slot.maximum_student_capacity,
+        original_slot.available_seats + 1,
+    )
+    if original_slot.status != "Closed":
+        original_slot.status = (
+            "Available" if original_slot.available_seats > 0 else "Full"
+        )
+    db.session.commit()
+    flash("Examination booking rescheduled.", "success")
     return redirect(url_for("admin_section", section="bookings"))
 
 
@@ -629,22 +987,75 @@ def download_scorecard(booking_id):
 @app.route("/examiner/dashboard")
 @roles_required("Examiner")
 def examiner_dashboard():
+    section = request.args.get("section", "overview")
+    sections = {"overview", "examinations", "slots", "students", "evaluations"}
+    if section not in sections:
+        abort(404)
+
     examinations = (
         Examination.query.filter_by(examiner_id=current_user.id)
         .order_by(Examination.id.desc())
         .all()
     )
+    slots = ExaminationSlot.query.filter_by(
+        examiner_id=current_user.id
+    ).order_by(ExaminationSlot.date, ExaminationSlot.start_time).all()
+    bookings = (
+        Booking.query.join(ExaminationSlot)
+        .filter(ExaminationSlot.examiner_id == current_user.id)
+        .order_by(Booking.booking_date.desc())
+        .all()
+    )
+    active_bookings = [
+        booking for booking in bookings if booking.status != "Cancelled"
+    ]
     return render_template(
-        "examiner_dashboard.html", examinations=examinations, today=date.today()
+        "examiner_dashboard.html",
+        examinations=examinations,
+        slot_creation_examinations=[
+            examination
+            for examination in examinations
+            if is_schedule_window_open(
+                examination.slot_creation_start,
+                examination.slot_creation_end,
+            )
+        ],
+        slots=slots,
+        bookings=bookings,
+        active_bookings=active_bookings,
+        active_section=section,
+        today=date.today(),
+        total_students_booked=len(
+            {booking.student_id for booking in active_bookings}
+        ),
+        pending_evaluations=sum(
+            booking.status == "Booked" for booking in bookings
+        ),
     )
 
 
 @app.route(
     "/examiner/examinations/<int:examination_id>/slots", methods=["POST"]
 )
+@app.route(
+    "/examiner/slots",
+    defaults={"examination_id": None},
+    methods=["POST"],
+)
 @roles_required("Examiner")
 def create_slot(examination_id):
+    if examination_id is None:
+        try:
+            examination_id = int(request.form.get("examination_id", ""))
+        except ValueError:
+            flash("Select a valid examination.", "error")
+            return redirect(url_for("examiner_dashboard", section="slots"))
     examination = assigned_examination(examination_id)
+    if not is_schedule_window_open(
+        examination.slot_creation_start, examination.slot_creation_end
+    ):
+        flash("Examiner slot creation is currently closed.", "error")
+        return redirect(url_for("examiner_dashboard", section="slots"))
     try:
         slot_date = date.fromisoformat(request.form.get("date", ""))
         start_time = time.fromisoformat(request.form.get("start_time", ""))
@@ -652,7 +1063,7 @@ def create_slot(examination_id):
         capacity = int(request.form.get("maximum_student_capacity", ""))
     except ValueError:
         flash("Enter a valid date, time range, and seat capacity.", "error")
-        return redirect(url_for("examiner_dashboard"))
+        return redirect(url_for("examiner_dashboard", section="slots"))
 
     now = datetime.now()
     if (
@@ -684,7 +1095,55 @@ def create_slot(examination_id):
         )
         db.session.commit()
         flash("Examination slot added.", "success")
-    return redirect(url_for("examiner_dashboard"))
+    return redirect(url_for("examiner_dashboard", section="slots"))
+
+
+@app.route("/examiner/slots/<int:slot_id>/update", methods=["POST"])
+@roles_required("Examiner")
+def update_slot(slot_id):
+    slot = db.get_or_404(ExaminationSlot, slot_id)
+    assigned_examination(slot.examination_id)
+
+    if slot.bookings:
+        flash("A slot cannot be changed after a student has booked it.", "error")
+        return redirect(url_for("examiner_dashboard", section="slots"))
+
+    try:
+        slot_date = date.fromisoformat(request.form.get("date", ""))
+        start_time = time.fromisoformat(request.form.get("start_time", ""))
+        end_time = time.fromisoformat(request.form.get("end_time", ""))
+        capacity = int(request.form.get("maximum_student_capacity", ""))
+    except ValueError:
+        flash("Enter a valid date, time range, and seat capacity.", "error")
+        return redirect(url_for("examiner_dashboard", section="slots"))
+
+    now = datetime.now()
+    if (
+        slot_date < now.date()
+        or (slot_date == now.date() and start_time <= now.time())
+        or start_time >= end_time
+        or capacity < 1
+    ):
+        flash("Choose a future date, valid time range, and positive capacity.", "error")
+    elif ExaminationSlot.query.filter(
+        ExaminationSlot.id != slot.id,
+        ExaminationSlot.date == slot_date,
+        ExaminationSlot.examiner_id == current_user.id,
+        ExaminationSlot.start_time < end_time,
+        ExaminationSlot.end_time > start_time,
+    ).first():
+        flash("This time overlaps another slot on your schedule.", "error")
+    else:
+        slot.date = slot_date
+        slot.start_time = start_time
+        slot.end_time = end_time
+        slot.maximum_student_capacity = capacity
+        slot.available_seats = capacity
+        if slot.status == "Full":
+            slot.status = "Available"
+        db.session.commit()
+        flash("Examination slot updated.", "success")
+    return redirect(url_for("examiner_dashboard", section="slots"))
 
 
 @app.route("/admin/slots/<int:slot_id>/status", methods=["POST"])
@@ -712,8 +1171,22 @@ def set_slot_status(slot_id):
 @app.route(
     "/examiner/examinations/<int:examination_id>/rubrics", methods=["POST"]
 )
+@app.route(
+    "/admin/rubrics",
+    defaults={"examination_id": None},
+    methods=["POST"],
+)
 @roles_required("Admin", "Examiner")
 def create_rubric(examination_id):
+    if examination_id is None:
+        if current_user.role != "Admin":
+            abort(403)
+        try:
+            examination_id = int(request.form.get("examination_id", ""))
+        except ValueError:
+            flash("Select a valid examination.", "error")
+            return redirect(url_for("admin_section", section="rubrics"))
+
     examination = (
         db.get_or_404(Examination, examination_id)
         if current_user.role == "Admin"
@@ -722,8 +1195,8 @@ def create_rubric(examination_id):
 
     def redirect_to_dashboard():
         if current_user.role == "Admin":
-            return redirect(url_for("admin_section", section="examinations"))
-        return redirect(url_for("examiner_dashboard"))
+            return redirect(url_for("admin_section", section="rubrics"))
+        return redirect(url_for("examiner_dashboard", section="examinations"))
 
     criterion_name = request.form.get("criterion_name", "").strip()
     description = request.form.get("description", "").strip()
@@ -773,7 +1246,7 @@ def delete_rubric(rubric_id):
         db.session.delete(rubric)
         db.session.commit()
         flash("Marking criterion deleted.", "success")
-    return redirect(url_for("admin_section", section="examinations"))
+    return redirect(url_for("admin_section", section="rubrics"))
 
 
 @app.route("/examiner/bookings/<int:booking_id>/evaluate", methods=["POST"])
@@ -789,7 +1262,7 @@ def evaluate_booking(booking_id):
         }
     except ValueError:
         flash("Enter marks for every criterion.", "error")
-        return redirect(url_for("examiner_dashboard"))
+        return redirect(url_for("examiner_dashboard", section="evaluations"))
 
     if not rubrics:
         flash("Add at least one viva criterion before grading.", "error")
@@ -830,7 +1303,7 @@ def evaluate_booking(booking_id):
         booking.status = "Evaluated"
         db.session.commit()
         flash("Evaluation saved. Finalize it to publish the result.", "success")
-    return redirect(url_for("examiner_dashboard"))
+    return redirect(url_for("examiner_dashboard", section="evaluations"))
 
 
 @app.route("/examiner/bookings/<int:booking_id>/finalize", methods=["POST"])

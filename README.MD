@@ -38,11 +38,15 @@ python -m unittest discover -s tests
 1. Register students and examiners from the home page.
 2. Sign in as the administrator to approve examiners, add and activate courses,
    create and publish examinations, configure marking criteria, and manage
-   student accounts, slots, and unfinished bookings.
-3. Examiners can also add marking criteria and schedule viva slots from their
-   dashboard.
-4. Students book an available slot, cancel an unfinished booking, and view
-   marks and feedback after the examiner finalizes and publishes the result.
+   student accounts, slot-creation and booking windows, all slots, and
+   unfinished bookings. Administrators can search students, examiners, and
+   examinations, reschedule unfinished bookings, and reassign examiners.
+3. Examiners can use their dashboard sections to review assigned examinations,
+   add marking criteria, schedule slots, update slots before any student books,
+   view booked students, and complete evaluations.
+4. Students can search examinations, book and cancel slots before the booking
+   deadline, view upcoming examinations and booking history, review published
+   marks and remarks, and edit their profile.
 5. Examiners grade each booking against the criteria, then finalize results to
    publish them to students. Examiners can download examination results as a
    CSV spreadsheet, and students can download a PDF scorecard for each

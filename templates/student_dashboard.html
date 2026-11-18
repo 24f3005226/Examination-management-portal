@@ -19,18 +19,36 @@
     .card { padding: 18px; border: 1px solid #dce2ea; border-radius: 8px; background: #fff; }
     .card h3 { margin: 0 0 8px; }
     .muted { color: #667085; }
+    .search-form, .profile-form { display: grid; gap: 10px; }
+    .profile-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .profile-form label { display: grid; gap: 6px; }
+    .profile-form button { grid-column: 1 / -1; }
+    input, textarea { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid #cbd2dc; border-radius: 5px; font: inherit; }
+    .inline-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .secondary { background: #667085; }
+    .secondary:hover { background: #475467; }
+    .booking-deadline { margin-top: 8px; color: #667085; font-size: 14px; }
     .slot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e9ef; }
     .slot p { margin: 3px 0; }
     .messages { margin: 0 0 14px; padding: 11px 14px; border-radius: 6px; background: #d1e7dd; color: #0f5132; }
     .messages.error { background: #f8d7da; color: #842029; }
     .empty { color: #667085; }
-    @media (max-width: 520px) { header { padding: 12px 14px; } main { padding: 18px 14px; } .slot { align-items: flex-start; flex-direction: column; } }
+    @media (max-width: 520px) {
+      header { padding: 12px 14px; }
+      main { padding: 18px 14px; }
+      .slot { align-items: flex-start; flex-direction: column; }
+      .profile-form { grid-template-columns: 1fr; }
+      .profile-form button { grid-column: auto; }
+    }
   </style>
 </head>
 <body>
   <header>
     <h1>Student Dashboard</h1>
-    <form method="post" action="{{ url_for('logout') }}"><button type="submit">Logout</button></form>
+    <div class="inline-actions">
+      <a class="button secondary" href="#profile">Edit profile</a>
+      <form method="post" action="{{ url_for('logout') }}"><button type="submit">Logout</button></form>
+    </div>
   </header>
   <main>
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -38,6 +56,14 @@
     {% endwith %}
     <section class="section">
       <h2>Available viva examinations</h2>
+      <form class="search-form" method="get" action="{{ url_for('student_dashboard') }}">
+        <label for="examination-search">Search examinations</label>
+        <div class="inline-actions">
+          <input id="examination-search" name="q" value="{{ search_query }}" placeholder="Examination, course, or examiner">
+          <button type="submit">Search</button>
+          <a class="button secondary" href="{{ url_for('student_dashboard') }}">Reset</a>
+        </div>
+      </form>
       {% if examinations %}
         <div class="grid">
           {% for examination in examinations %}
@@ -45,6 +71,12 @@
               <h3>{{ examination.name }}</h3>
               <p class="muted">{{ examination.course.course_code }} · {{ examination.course.course_name }}</p>
               <p>{{ examination.examination_type }} · {{ examination.duration }} minutes · {{ examination.maximum_marks }} marks</p>
+              {% if booking_windows_open[examination.id] and examination.slot_booking_end %}
+                <p class="booking-deadline">Booking deadline: {{ examination.slot_booking_end.strftime("%d %b %Y, %H:%M") }}</p>
+              {% endif %}
+              {% if not booking_windows_open[examination.id] %}
+                <p class="muted">Student slot booking is currently closed for this examination.</p>
+              {% endif %}
               {% if examination.slots %}
                 {% for slot in examination.slots|sort(attribute="date") %}
                   {% if (slot.date > today or (slot.date == today and slot.start_time > now_time)) and slot.available_seats > 0 and slot.status == "Available" %}
@@ -56,6 +88,8 @@
                       </div>
                       {% if examination.id in booked_examination_ids %}
                         <span class="muted">Already booked</span>
+                      {% elif not booking_windows_open[examination.id] %}
+                        <span class="muted">Booking closed</span>
                       {% else %}
                         <form method="post" action="{{ url_for('book_slot', slot_id=slot.id) }}">
                           <button type="submit">Book this slot</button>
@@ -71,7 +105,24 @@
           {% endfor %}
         </div>
       {% else %}
-        <p class="empty">There are no active examinations yet.</p>
+        <p class="empty">{{ "No examinations match your search." if search_query else "There are no active examinations yet." }}</p>
+      {% endif %}
+    </section>
+
+    <section class="section">
+      <h2>Upcoming examinations</h2>
+      {% if upcoming_bookings %}
+        <div class="grid">
+          {% for booking in upcoming_bookings %}
+            <article class="card">
+              <h3>{{ booking.slot.examination.name }}</h3>
+              <p class="muted">{{ booking.slot.examination.course.course_code }} · {{ booking.slot.date.strftime("%d %b %Y") }} · {{ booking.slot.start_time.strftime("%H:%M") }}–{{ booking.slot.end_time.strftime("%H:%M") }}</p>
+              <p>Status: <strong>{{ booking.status }}</strong></p>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="empty">You have no upcoming booked examinations.</p>
       {% endif %}
     </section>
 
@@ -91,9 +142,13 @@
               {% elif booking.status == "Evaluated" %}
                 <p class="muted">Evaluation complete; results are awaiting publication.</p>
               {% elif booking.status == "Booked" %}
-                <form method="post" action="{{ url_for('cancel_booking', booking_id=booking.id) }}">
-                  <button type="submit">Cancel booking</button>
-                </form>
+                {% if booking_windows_open[booking.slot.examination_id] %}
+                  <form method="post" action="{{ url_for('cancel_booking', booking_id=booking.id) }}">
+                    <button class="secondary" type="submit">Cancel booking</button>
+                  </form>
+                {% else %}
+                  <p class="muted">Cancellation is closed after the booking deadline.</p>
+                {% endif %}
               {% endif %}
             </article>
           {% endfor %}
@@ -101,6 +156,27 @@
       {% else %}
         <p class="empty">You have not booked an examination slot yet.</p>
       {% endif %}
+    </section>
+
+    <section id="profile" class="section">
+      <h2>Edit profile</h2>
+      <article class="card">
+        <form class="profile-form" method="post" action="{{ url_for('update_student_profile') }}">
+          <label for="profile-name">Full name
+            <input id="profile-name" name="name" maxlength="120" value="{{ current_user.name }}" required>
+          </label>
+          <label for="profile-email">Email
+            <input id="profile-email" name="email" type="email" maxlength="120" value="{{ current_user.email }}" required>
+          </label>
+          <label for="profile-contact">Contact details
+            <input id="profile-contact" name="contact_details" maxlength="255" value="{{ current_user.contact_details or '' }}" required>
+          </label>
+          <label for="profile-department">Department
+            <input id="profile-department" name="department" maxlength="120" value="{{ current_user.department or '' }}" required>
+          </label>
+          <button type="submit">Save profile</button>
+        </form>
+      </article>
     </section>
   </main>
 </body>

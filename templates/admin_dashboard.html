@@ -135,6 +135,13 @@
     .management-card h2 { margin: 0 0 14px; font-size: 19px; }
     .management-card h3 { margin: 18px 0 8px; font-size: 16px; }
     .management-card form { display: grid; gap: 9px; }
+    .management-card form.rubric-form {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .rubric-form label { display: grid; gap: 8px; }
+    .rubric-form .full-width,
+    .rubric-form button { grid-column: 1 / -1; }
     .management-card input,
     .management-card select,
     .management-card textarea {
@@ -159,6 +166,14 @@
 
     .management-card button:hover { background: #1944ad; }
     .management-card button.reject { background: #a52834; }
+    .reset-link {
+      display: inline-block;
+      padding: 9px 12px;
+      border-radius: 5px;
+      background: #6c757d;
+      color: #fff;
+      text-decoration: none;
+    }
     .record-list { display: grid; gap: 10px; padding: 0; list-style: none; }
     .record-list li { padding: 10px; border: 1px solid #e3e7ed; border-radius: 5px; }
     .record-list p { margin: 4px 0; color: #667085; }
@@ -195,6 +210,7 @@
       .brand { font-size: 17px; }
       .topbar a, .logout-button { padding: 8px; font-size: 14px; }
       .stats-grid { grid-template-columns: 1fr; }
+      .management-card form.rubric-form { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -218,6 +234,7 @@
         <a class="{{ 'active' if active_section == 'examiners' else '' }}" href="{{ url_for('admin_section', section='examiners') }}">Examiners</a>
         <a class="{{ 'active' if active_section == 'students' else '' }}" href="{{ url_for('admin_section', section='students') }}">Students</a>
         <a class="{{ 'active' if active_section == 'examinations' else '' }}" href="{{ url_for('admin_section', section='examinations') }}">Examinations</a>
+        <a class="{{ 'active' if active_section == 'rubrics' else '' }}" href="{{ url_for('admin_section', section='rubrics') }}">Manage Rubrics</a>
         <a class="{{ 'active' if active_section == 'slots' else '' }}" href="{{ url_for('admin_section', section='slots') }}">Examination slots</a>
         <a class="{{ 'active' if active_section == 'bookings' else '' }}" href="{{ url_for('admin_section', section='bookings') }}">Bookings</a>
       </nav>
@@ -291,6 +308,14 @@
       {% elif active_section == "examiners" %}
         <section class="management-card">
           <h2>Examiner approvals</h2>
+          <form method="get" action="{{ url_for('admin_section', section='examiners') }}">
+            <label for="examiner-search">Search examiners</label>
+            <input id="examiner-search" name="q" value="{{ search }}" placeholder="Name, email, or department">
+            <div class="inline-actions">
+              <button type="submit">Search</button>
+              <a class="reset-link" href="{{ url_for('admin_section', section='examiners') }}">Reset</a>
+            </div>
+          </form>
           {% if pending_examiners %}
             <ul class="record-list">
               {% for examiner in pending_examiners %}
@@ -327,6 +352,14 @@
       {% elif active_section == "students" %}
         <section class="management-card">
           <h2>Students</h2>
+          <form method="get" action="{{ url_for('admin_section', section='students') }}">
+            <label for="student-search">Search students</label>
+            <input id="student-search" name="q" value="{{ search }}" placeholder="Name, email, or department">
+            <div class="inline-actions">
+              <button type="submit">Search</button>
+              <a class="reset-link" href="{{ url_for('admin_section', section='students') }}">Reset</a>
+            </div>
+          </form>
           {% if students %}
             <ul class="record-list">
               {% for student in students %}
@@ -371,6 +404,14 @@
             <p class="empty-state">Add a course and approve an examiner before creating an examination.</p>
           {% endif %}
           <h3>Examinations</h3>
+          <form method="get" action="{{ url_for('admin_section', section='examinations') }}">
+            <label for="examination-search">Search examinations</label>
+            <input id="examination-search" name="q" value="{{ search }}" placeholder="Examination, course, or examiner">
+            <div class="inline-actions">
+              <button type="submit">Search</button>
+              <a class="reset-link" href="{{ url_for('admin_section', section='examinations') }}">Reset</a>
+            </div>
+          </form>
           {% if examinations %}
             <ul class="record-list">
               {% for examination in examinations %}
@@ -381,35 +422,113 @@
                     <input type="hidden" name="status" value="{{ 'Draft' if examination.status == 'Active' else 'Active' }}">
                     <button type="submit">{{ "Unpublish" if examination.status == "Active" else "Publish" }} examination</button>
                   </form>
-                  <h3>Marking criteria</h3>
-                  {% if examination.rubrics %}
-                    <ul>
-                      {% for rubric in examination.rubrics %}
-                        <li>
-                          {{ rubric.criterion_name }} — {{ rubric.maximum_marks }} marks
-                          {% if not rubric.evaluations %}
-                            <form method="post" action="{{ url_for('delete_rubric', rubric_id=rubric.id) }}">
-                              <button class="reject" type="submit">Delete criterion</button>
-                            </form>
-                          {% endif %}
-                        </li>
-                      {% endfor %}
-                    </ul>
+                  {% set replacement_examiners = examiners|rejectattr("id", "equalto", examination.examiner_id)|list %}
+                  {% if replacement_examiners %}
+                    <form method="post" action="{{ url_for('reassign_examiner', examination_id=examination.id) }}">
+                      <label>Assigned examiner</label>
+                      <select name="examiner_id" required>
+                        <option value="" selected disabled>Choose a replacement examiner</option>
+                        {% for examiner in replacement_examiners %}
+                          <option value="{{ examiner.id }}">{{ examiner.name }}</option>
+                        {% endfor %}
+                      </select>
+                      <button type="submit">Change examiner assignment</button>
+                    </form>
                   {% else %}
-                    <p class="empty-state">No marking criteria have been added.</p>
+                    <p class="empty-state">No other approved examiner is available for reassignment.</p>
                   {% endif %}
-                  <form method="post" action="{{ url_for('create_rubric', examination_id=examination.id) }}">
-                    <input name="criterion_name" maxlength="150" placeholder="Criterion name" required>
-                    <input name="maximum_marks" type="number" min="0.01" step="0.01" max="{{ examination.maximum_marks }}" placeholder="Maximum marks" required>
-                    <input name="weightage" type="number" min="0" max="100" step="0.01" placeholder="Weightage % (optional)">
-                    <textarea name="description" placeholder="Description (optional)"></textarea>
-                    <button type="submit">Add marking criterion</button>
+                  <p>Examiner slot creation: {{ "Open" if schedule_states[examination.id].slot_creation_open else "Closed" }}</p>
+                  <form method="post" action="{{ url_for('set_examination_schedule', examination_id=examination.id) }}">
+                    <input type="hidden" name="window" value="slot_creation">
+                    <input type="hidden" name="decision" value="{{ 'close' if schedule_states[examination.id].slot_creation_open else 'open' }}">
+                    <button type="submit">{{ "Close" if schedule_states[examination.id].slot_creation_open else "Open" }} examiner slot creation</button>
+                  </form>
+                  <p>Student slot booking: {{ "Open" if schedule_states[examination.id].slot_booking_open else "Closed" }}</p>
+                  <form method="post" action="{{ url_for('set_examination_schedule', examination_id=examination.id) }}">
+                    <input type="hidden" name="window" value="slot_booking">
+                    <input type="hidden" name="decision" value="{{ 'close' if schedule_states[examination.id].slot_booking_open else 'open' }}">
+                    <button type="submit">{{ "Close" if schedule_states[examination.id].slot_booking_open else "Open" }} student slot booking</button>
+                  </form>
+                  {% if schedule_states[examination.id].booking_deadline %}
+                    <p>Booking deadline: {{ schedule_states[examination.id].booking_deadline.strftime("%d %b %Y, %H:%M") }}</p>
+                  {% endif %}
+                  <form method="post" action="{{ url_for('set_examination_schedule', examination_id=examination.id) }}">
+                    <input type="hidden" name="window" value="slot_booking">
+                    <input type="hidden" name="decision" value="deadline">
+                    <label>Set student booking deadline</label>
+                    <input name="deadline" type="datetime-local" required>
+                    <button type="submit">Save booking deadline</button>
                   </form>
                 </li>
               {% endfor %}
             </ul>
           {% else %}
             <p class="empty-state">No examinations have been created.</p>
+          {% endif %}
+        </section>
+      {% elif active_section == "rubrics" %}
+        <h2 class="welcome">Manage Examination Rubrics</h2>
+        <p class="summary">Define marking criteria for examinations.</p>
+        <section class="management-card">
+          <h2>Add Rubric Criteria</h2>
+          {% if examinations %}
+            <form class="rubric-form" method="post" action="{{ url_for('create_rubric') }}">
+              <label for="rubric-examination">Examination
+                <select id="rubric-examination" name="examination_id" required>
+                  <option value="">Select Examination</option>
+                  {% for examination in examinations %}
+                    <option value="{{ examination.id }}">{{ examination.name }} — {{ examination.course.course_code }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label for="rubric-name">Criteria Name
+                <input id="rubric-name" name="criterion_name" maxlength="150" placeholder="Enter criteria name" required>
+              </label>
+              <label for="rubric-maximum-marks">Maximum marks
+                <input id="rubric-maximum-marks" name="maximum_marks" type="number" min="0.01" step="0.01" placeholder="Maximum marks" required>
+              </label>
+              <label for="rubric-weightage">Weightage (%)
+                <input id="rubric-weightage" name="weightage" type="number" min="0" max="100" step="0.01" placeholder="Weightage (%)">
+              </label>
+              <label class="full-width" for="rubric-description">Description
+                <textarea id="rubric-description" name="description" placeholder="Enter rubric description..."></textarea>
+              </label>
+              <button type="submit">Add Criteria</button>
+            </form>
+          {% else %}
+            <p class="empty-state">Create an examination before adding rubric criteria.</p>
+          {% endif %}
+        </section>
+        <section class="management-card">
+          <h2>Rubric List</h2>
+          <form method="get" action="{{ url_for('admin_section', section='rubrics') }}">
+            <label for="rubric-search">Search by rubric id, course code, or exam name</label>
+            <input id="rubric-search" name="q" value="{{ rubric_search }}" placeholder="Search by rubric id, course code, exam name">
+            <div class="inline-actions">
+              <button type="submit">Search</button>
+              <a class="reset-link" href="{{ url_for('admin_section', section='rubrics') }}">Reset</a>
+            </div>
+          </form>
+          {% if rubrics %}
+            <ul class="record-list">
+              {% for rubric in rubrics %}
+                <li>
+                  <strong>#{{ rubric.id }} · {{ rubric.criterion_name }}</strong>
+                  <p>{{ rubric.examination.course.course_code }} · {{ rubric.examination.name }}</p>
+                  <p>Maximum marks: {{ rubric.maximum_marks }}{% if rubric.weightage is not none %} · Weightage: {{ rubric.weightage }}%{% endif %}</p>
+                  {% if rubric.description %}<p>{{ rubric.description }}</p>{% endif %}
+                  {% if not rubric.evaluations %}
+                    <form method="post" action="{{ url_for('delete_rubric', rubric_id=rubric.id) }}">
+                      <button class="reject" type="submit">Delete criterion</button>
+                    </form>
+                  {% else %}
+                    <p class="empty-state">This criterion has evaluations and cannot be deleted.</p>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">{{ "No rubrics match your search." if rubric_search else "No marking criteria have been added." }}</p>
           {% endif %}
         </section>
       {% elif active_section == "slots" %}
@@ -441,12 +560,27 @@
               {% for booking in bookings %}
                 <li>
                   <strong>{{ booking.student.name }}</strong>
-                  <p>{{ booking.slot.examination.name }} · {{ booking.slot.date.strftime("%d %b %Y") }} · {{ booking.slot.start_time.strftime("%H:%M") }}</p>
+                  <p>{{ booking.student.email }} · {{ booking.slot.examination.name }} · {{ booking.slot.date.strftime("%d %b %Y") }} · {{ booking.slot.start_time.strftime("%H:%M") }}</p>
                   <p>{{ booking.status }}{% if booking.final_marks is not none %} · {{ booking.final_marks }} / {{ booking.slot.examination.maximum_marks }} marks{% endif %}</p>
                   {% if booking.status == "Booked" %}
                     <form method="post" action="{{ url_for('admin_cancel_booking', booking_id=booking.id) }}">
                       <button class="reject" type="submit">Cancel booking</button>
                     </form>
+                    {% set alternatives = available_reschedule_slots|selectattr("examination_id", "equalto", booking.slot.examination_id)|rejectattr("id", "equalto", booking.slot_id)|list %}
+                    {% if alternatives %}
+                      <form method="post" action="{{ url_for('reschedule_booking', booking_id=booking.id) }}">
+                        <label>Reschedule to another slot</label>
+                        <select name="slot_id" required>
+                          <option value="">Select an available slot</option>
+                          {% for slot in alternatives %}
+                            <option value="{{ slot.id }}">{{ slot.date.strftime("%d %b %Y") }} · {{ slot.start_time.strftime("%H:%M") }}–{{ slot.end_time.strftime("%H:%M") }} · {{ slot.available_seats }} seats</option>
+                          {% endfor %}
+                        </select>
+                        <button type="submit">Reschedule booking</button>
+                      </form>
+                    {% else %}
+                      <p class="empty-state">No other future slots are available for this examination.</p>
+                    {% endif %}
                   {% endif %}
                 </li>
               {% endfor %}
